@@ -1,0 +1,87 @@
+package com.society.societybackend.user.service;
+
+import com.society.societybackend.auth.service.JwtService;
+import com.society.societybackend.user.dto.LoginRequest;
+import com.society.societybackend.user.dto.LoginResponse;
+import com.society.societybackend.user.dto.RegisterRequest;
+import com.society.societybackend.user.dto.UserResponse;
+import com.society.societybackend.user.entity.User;
+import com.society.societybackend.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class UserService {
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    public void register(RegisterRequest request) {
+
+        User user = User.builder()
+                .name(request.getName())
+                .phone(request.getPhone())
+                .flatNo(request.getFlatNo())
+                .role(request.getRole())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .build();
+
+        userRepository.save(user);
+    }
+
+
+    public LoginResponse login(LoginRequest request) {
+
+        User user = userRepository
+                .findByPhone(request.getPhone())
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.UNAUTHORIZED,
+                                "Invalid phone number or password"));
+
+        if (!passwordEncoder.matches(
+                request.getPassword(),
+                user.getPassword())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid phone number or password");
+        }
+
+        String token =
+                jwtService.generateToken(
+                        user.getPhone());
+
+        return new LoginResponse(
+                token,
+                user.getRole().name()
+        );
+    }
+
+    public List<UserResponse> getByFlatNo(String flatNo) {
+
+        List<User> users =
+                userRepository.findAllByFlatNo(flatNo);
+
+        if (users.isEmpty()) {
+            throw new RuntimeException(
+                    "Flat not found");
+        }
+
+        return users.stream()
+                .map(user -> UserResponse.builder()
+                        .name(user.getName())
+                        .phone(user.getPhone())
+                        .flatNo(user.getFlatNo())
+                        .role(user.getRole())
+                        .build())
+                .toList();
+    }
+}
