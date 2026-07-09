@@ -3,6 +3,7 @@ package com.society.societybackend.visitor.service;
 import com.society.societybackend.auth.service.JwtService;
 import com.society.societybackend.notification.entity.NotificationType;
 import com.society.societybackend.notification.service.NotificationService;
+import com.society.societybackend.user.entity.Role;
 import com.society.societybackend.user.entity.User;
 import com.society.societybackend.user.repository.UserRepository;
 import com.society.societybackend.visitor.dto.*;
@@ -265,6 +266,8 @@ public class VisitorService {
                                         HttpStatus.NOT_FOUND,
                                         "Request not found"));
 
+        assertCanViewVisitor(visitor);
+
         return VisitorResponseDto.builder()
                 .id(visitor.getId())
                 .visitorName(visitor.getVisitorName())
@@ -429,9 +432,42 @@ public class VisitorService {
 
         VisitorRequest visitor = visitorRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Visitor not found"));
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Visitor not found"));
+
+        assertCanViewVisitor(visitor);
 
         return visitor.getStatus().name();
+    }
+
+    private void assertCanViewVisitor(VisitorRequest visitor) {
+
+        Authentication authentication =
+                SecurityContextHolder
+                        .getContext()
+                        .getAuthentication();
+
+        String phone = authentication.getName();
+
+        User requester =
+                userRepository.findByPhone(phone)
+                        .orElseThrow(() ->
+                                new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND,
+                                        "User not found"));
+
+        boolean isPrivileged =
+                requester.getRole() == Role.GUARD
+                        || requester.getRole() == Role.ADMIN;
+
+        if (!isPrivileged
+                && !visitor.getFlatNo().equals(requester.getFlatNo())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You can only view visitors for your own flat");
+        }
     }
 
     private void publishVisitorUpdate(VisitorRequest visitor) {

@@ -2,9 +2,12 @@ package com.society.societybackend.user.service;
 
 import com.society.societybackend.auth.service.JwtService;
 import com.society.societybackend.user.dto.*;
+import com.society.societybackend.user.entity.Role;
 import com.society.societybackend.user.entity.User;
 import com.society.societybackend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -64,11 +67,36 @@ public class UserService {
 
     public List<UserResponse> getByFlatNo(String flatNo) {
 
+        Authentication authentication =
+                SecurityContextHolder
+                        .getContext()
+                        .getAuthentication();
+
+        User requester =
+                userRepository.findByPhone(authentication.getName())
+                        .orElseThrow(() ->
+                                new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND,
+                                        "User not found"));
+
+        boolean isPrivileged =
+                requester.getRole() == Role.GUARD
+                        || requester.getRole() == Role.ADMIN;
+
+        if (!isPrivileged
+                && !flatNo.equals(requester.getFlatNo())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You can only view your own flat");
+        }
+
         List<User> users =
                 userRepository.findAllByFlatNo(flatNo);
 
         if (users.isEmpty()) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
                     "Flat not found");
         }
 
