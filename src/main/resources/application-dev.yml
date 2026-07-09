@@ -21,6 +21,10 @@ jwt:
 cors:
   allowed-origins: http://localhost:5173,http://localhost:3000
 
+server:
+  error:
+    include-message: always
+
 app:
   # Dev-only bootstrap admin — never set a real password here
   admin:

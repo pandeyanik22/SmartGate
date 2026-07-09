@@ -137,7 +137,9 @@ public class UserService {
 
         User user = userRepository.findByPhoneAndActiveTrue(phone)
                 .orElseThrow(() ->
-                        new RuntimeException("User not found"));
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "User not found"));
 
         return new UserProfileResponse(
                 user.getId(),

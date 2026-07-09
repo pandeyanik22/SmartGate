@@ -23,7 +23,7 @@ cors:
 server:
   port: 8080
   error:
-    include-message: always
+    include-message: never
 
 app:
   admin:
