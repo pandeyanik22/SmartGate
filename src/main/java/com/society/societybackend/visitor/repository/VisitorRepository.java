@@ -6,9 +6,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 public interface VisitorRepository
-        extends JpaRepository<VisitorRequest, Long> {
+        extends JpaRepository<VisitorRequest, Long>,
+        JpaSpecificationExecutor<VisitorRequest> {
     List<VisitorRequest> findByFlatNo(String flatNo);
     List<VisitorRequest> findAllByOrderByCreatedAtDesc();
     List<VisitorRequest> findByCreatedAtAfter(
@@ -16,4 +20,8 @@ public interface VisitorRepository
     long countByStatus(VisitorStatus status);
 
     long count();
+
+    Optional<VisitorRequest> findByQrToken(
+            String qrToken
+    );
 }

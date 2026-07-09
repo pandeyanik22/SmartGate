@@ -20,9 +20,16 @@ public class Notification {
 
     private String phone;
 
+    private String title;
+
+    @Column(length = 1000)
     private String message;
+
+    @Enumerated(EnumType.STRING)
+    private NotificationType type;
 
     private Boolean isRead;
 
     private LocalDateTime createdAt;
+
 }

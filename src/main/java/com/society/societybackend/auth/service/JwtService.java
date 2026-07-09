@@ -16,6 +16,9 @@ public class JwtService {
     @Value("${jwt.secret}")
     private String secret;
 
+    @Value("${jwt.qr-expiration}")
+    private long qrExpiration;
+
     @Value("${jwt.expiration}")
     private long expiration;
 

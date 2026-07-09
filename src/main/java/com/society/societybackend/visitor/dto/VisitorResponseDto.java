@@ -13,4 +13,5 @@ public class VisitorResponseDto {
     private String vehicleNumber;
     private String flatNo;
     private VisitorStatus status;
+    private String purpose;
 }

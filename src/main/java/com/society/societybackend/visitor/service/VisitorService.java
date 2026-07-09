@@ -1,5 +1,7 @@
 package com.society.societybackend.visitor.service;
 
+import com.society.societybackend.auth.service.JwtService;
+import com.society.societybackend.notification.entity.NotificationType;
 import com.society.societybackend.notification.service.NotificationService;
 import com.society.societybackend.user.entity.User;
 import com.society.societybackend.user.repository.UserRepository;
@@ -7,9 +9,18 @@ import com.society.societybackend.visitor.dto.*;
 import com.society.societybackend.visitor.entity.VisitorRequest;
 import com.society.societybackend.visitor.entity.VisitorStatus;
 import com.society.societybackend.visitor.entity.VisitorType;
+import com.society.societybackend.visitor.qr.QrCodeService;
+import com.society.societybackend.visitor.qr.QrTokenService;
 import com.society.societybackend.visitor.repository.VisitorRepository;
+import com.society.societybackend.visitor.specification.VisitorSpecification;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.Authentication;
@@ -24,9 +35,14 @@ import java.util.Random;
 @RequiredArgsConstructor
 public class VisitorService {
 
+    private final SimpMessagingTemplate messagingTemplate;
     private final VisitorRepository visitorRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final QrCodeService qrCodeService;
+    private final JwtService jwtService;
+    private final QrTokenService qrTokenService;
+
     public Long createVisitorRequest(
             VisitorRequestDto request) {
 
@@ -34,32 +50,34 @@ public class VisitorService {
                 VisitorRequest.builder()
                         .visitorName(request.getVisitorName())
                         .vehicleNumber(request.getVehicleNumber())
+                        .purpose(request.getPurpose())   // <-- Add this
                         .flatNo(request.getFlatNo())
-                        .visitorType(
-                                VisitorType.UNEXPECTED)
-                        .status(
-                                VisitorStatus.PENDING)
-                        .createdAt(
-                                LocalDateTime.now())
-                        .expiresAt(
-                                LocalDateTime.now()
-                                        .plusHours(1))
+                        .visitorType(VisitorType.UNEXPECTED)
+                        .status(VisitorStatus.PENDING)
+                        .createdAt(LocalDateTime.now())
+                        .expiresAt(LocalDateTime.now().plusHours(1))
                         .build();
 
         VisitorRequest savedVisitor =
                 visitorRepository.save(visitorRequest);
+
+        publishVisitorUpdate(savedVisitor);
+
         List<User> residents =
-                userRepository.findAllByFlatNo(
-                        request.getFlatNo());
+                userRepository.findAllByFlatNo(request.getFlatNo());
 
         for (User resident : residents) {
 
             notificationService.createNotification(
                     resident.getPhone(),
-                    "Visitor " +
-                            request.getVisitorName() +
-                            " is waiting for approval.");
+                    "Visitor Waiting",
+                    savedVisitor.getVisitorName() +
+                            " is waiting at the gate.\nPurpose: " +
+                            savedVisitor.getPurpose(),
+                    NotificationType.VISITOR_REQUEST
+            );
         }
+
         return savedVisitor.getId();
     }
 
@@ -139,11 +157,15 @@ public class VisitorService {
                 LocalDateTime.now());
 
         visitorRepository.save(request);
+
+        publishVisitorUpdate(request);
         notificationService.createNotification(
                 loggedInResident.getPhone(),
-                "Visitor " +
-                        request.getVisitorName() +
-                        " approved.");
+                "Visitor Approved",
+                request.getVisitorName() +
+                        " has been approved.",
+                NotificationType.VISITOR_APPROVED
+        );
 
         return "Approved";
     }
@@ -222,11 +244,14 @@ public class VisitorService {
                 LocalDateTime.now());
 
         visitorRepository.save(request);
+        publishVisitorUpdate(request);
         notificationService.createNotification(
                 loggedInResident.getPhone(),
-                "Visitor " +
-                        request.getVisitorName() +
-                        " rejected.");
+                "Visitor Rejected",
+                request.getVisitorName() +
+                        " was rejected.",
+                NotificationType.VISITOR_REJECTED
+        );
 
         return "Rejected";
     }
@@ -279,26 +304,48 @@ public class VisitorService {
                                         visitor.getVehicleNumber())
                                 .status(
                                         visitor.getStatus())
+                                .createdAt(visitor.getCreatedAt())
                                 .build())
                 .toList();
     }
 
-    public List<VisitorDashboardDto> getTodayVisitors() {
-        LocalDateTime startOfDay =
-                LocalDate.now()
-                        .atStartOfDay();
-        return visitorRepository
-                .findByCreatedAtAfter(startOfDay)
-                .stream()
-                .map(visitor ->
-                        VisitorDashboardDto.builder()
-                                .id(visitor.getId())
-                                .visitorName(visitor.getVisitorName())
-                                .vehicleNumber(visitor.getVehicleNumber())
-                                .flatNo(visitor.getFlatNo())
-                                .status(visitor.getStatus())
-                                .build())
-                .toList();
+    public Page<VisitorDashboardDto> getTodayVisitors(
+            int page,
+            int size,
+            String flatNo,
+            String visitorName,
+            VisitorStatus status,
+            LocalDate date
+    ){
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+
+        Specification<VisitorRequest> specification =
+                Specification
+                        .where(VisitorSpecification.hasFlatNo(flatNo))
+                        .and(VisitorSpecification.hasVisitorName(visitorName))
+                        .and(VisitorSpecification.hasStatus(status))
+                        .and(VisitorSpecification.hasDate(date));
+
+        Page<VisitorRequest> visitors =
+                visitorRepository.findAll(
+                        specification,
+                        pageable
+                );
+
+        return visitors.map(visitor ->
+                VisitorDashboardDto.builder()
+                        .id(visitor.getId())
+                        .visitorName(visitor.getVisitorName())
+                        .vehicleNumber(visitor.getVehicleNumber())
+                        .flatNo(visitor.getFlatNo())
+                        .status(visitor.getStatus())
+                        .createdAt(visitor.getCreatedAt())
+                        .build()
+        );
     }
 
     public GuardDashboardDto getDashboard() {
@@ -329,8 +376,7 @@ public class VisitorService {
                         .getContext()
                         .getAuthentication();
 
-        String phone =
-                authentication.getName();
+        String phone = authentication.getName();
 
         User resident =
                 userRepository.findByPhone(phone)
@@ -339,81 +385,161 @@ public class VisitorService {
                                         HttpStatus.NOT_FOUND,
                                         "User not found"));
 
-        String otp = String.valueOf(
-                100000 +
-                        new Random().nextInt(900000));
-
         VisitorRequest visitor =
                 VisitorRequest.builder()
-                        .visitorName(
-                                dto.getVisitorName())
-                        .vehicleNumber(
-                                dto.getVehicleNumber())
-                        .flatNo(
-                                resident.getFlatNo())
-                        .visitorType(
-                                VisitorType.PRE_APPROVED)
-                        .status(
-                                VisitorStatus.APPROVED)
-                        .otp(otp)
-                        .createdAt(
-                                LocalDateTime.now())
-                        .expiresAt(
-                                LocalDateTime.now()
-                                        .plusHours(4))
+                        .visitorName(dto.getVisitorName())
+                        .vehicleNumber(dto.getVehicleNumber())
+                        .flatNo(resident.getFlatNo())
+                        .visitorType(VisitorType.PRE_APPROVED)
+                        .status(VisitorStatus.APPROVED)
+                        .createdAt(LocalDateTime.now())
+                        .expiresAt(LocalDateTime.now().plusHours(4))
+                        .entered(false)
                         .build();
 
         visitor = visitorRepository.save(visitor);
+
+        String qrToken =
+                qrTokenService.generateQrToken();
+
+        visitor.setQrToken(qrToken);
+
+        visitor = visitorRepository.save(visitor);
+
+        String qrImage =
+                qrCodeService.generateQrCode(qrToken);
+
         notificationService.createNotification(
                 resident.getPhone(),
-                "Pre-approved visitor "
-                        + dto.getVisitorName()
-                        + " created. OTP: "
-                        + otp);
+                "Visitor Pass Generated",
+                "QR pass created for "
+                        + visitor.getVisitorName(),
+                NotificationType.PRE_APPROVED_CREATED
+        );
+
         return PreApprovedVisitorResponseDto
                 .builder()
                 .visitorId(visitor.getId())
-                .otp(otp)
-                .message(
-                        "Visitor Pre Approved")
+                .qrImage(qrImage)
+                .message("Pre-approved visitor created successfully.")
                 .build();
     }
 
-    public String verifyOtp(
-            VerifyOtpRequestDto dto) {
+    public String getVisitorStatus(Long id) {
+
+        VisitorRequest visitor = visitorRepository.findById(id)
+                .orElseThrow(() ->
+                        new RuntimeException("Visitor not found"));
+
+        return visitor.getStatus().name();
+    }
+
+    private void publishVisitorUpdate(VisitorRequest visitor) {
+
+        messagingTemplate.convertAndSend(
+                "/topic/visitor-status",
+                new VisitorStatusUpdate(
+                        visitor.getId(),
+                        visitor.getVisitorName(),
+                        visitor.getStatus().name()
+                )
+        );
+    }
+
+    public VerifyQrResponseDto verifyQr(
+            VerifyQrRequestDto dto) {
+
+        String token = dto.getQrToken();
+
+        // Validate JWT
+        if (!jwtService.isValid(token)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid QR Code");
+        }
+
+
+        String qrToken =
+                dto.getQrToken();
 
         VisitorRequest visitor =
-                visitorRepository.findById(
-                                dto.getVisitorId())
+                visitorRepository
+                        .findByQrToken(qrToken)
                         .orElseThrow(() ->
                                 new ResponseStatusException(
                                         HttpStatus.NOT_FOUND,
-                                        "Visitor not found"));
+                                        "Invalid QR Code"));
 
-        if (visitor.getVisitorType()
-                != VisitorType.PRE_APPROVED) {
+        // Ensure QR matches the latest generated QR
+        if (!token.equals(visitor.getQrToken())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "QR Code does not match");
+        }
+
+        // Visitor must be approved
+        if (visitor.getStatus() != VisitorStatus.APPROVED) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Visitor is not approved");
+        }
+
+        // Check expiry
+        if (visitor.getExpiresAt() == null ||
+                visitor.getExpiresAt().isBefore(LocalDateTime.now())) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "OTP not required for this visitor");
+                    "QR Code has expired");
         }
 
-        if (visitor.getStatus()
-                != VisitorStatus.APPROVED) {
-
+        // Prevent duplicate entry
+        if (Boolean.TRUE.equals(visitor.getEntered())) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Visitor not approved");
+                    "Visitor has already entered");
         }
 
-        if (!visitor.getOtp()
-                .equals(dto.getOtp())) {
+        // Mark visitor entered
+        visitor.setEntered(true);
+        visitor.setEnteredAt(LocalDateTime.now());
 
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Invalid OTP");
+        visitor = visitorRepository.save(visitor);
+
+        // Notify all residents of the flat
+        List<User> residents =
+                userRepository.findAllByFlatNo(visitor.getFlatNo());
+
+        for (User resident : residents) {
+
+            notificationService.createNotification(
+                    resident.getPhone(),
+                    "Visitor Entered",
+                    visitor.getVisitorName()
+                            + " has entered the society.",
+                    NotificationType.VISITOR_ENTERED
+            );
+
         }
 
-        return "Visitor Verified. Entry Allowed";
+        // Notify Guard Dashboard / Resident Dashboard via WebSocket
+        messagingTemplate.convertAndSend(
+                "/topic/visitor-status",
+                VisitorStatusUpdate.builder()
+                        .visitorId(visitor.getId())
+                        .status(visitor.getStatus().name())
+                        .build()
+        );
+
+        return VerifyQrResponseDto
+                .builder()
+                .message("Visitor Entry Successful")
+                .visitorId(visitor.getId())
+                .visitorName(visitor.getVisitorName())
+                .vehicleNumber(visitor.getVehicleNumber())
+                .flatNo(visitor.getFlatNo())
+                .status(visitor.getStatus().name())
+                .enteredAt(visitor.getEnteredAt())
+                .build();
     }
 }

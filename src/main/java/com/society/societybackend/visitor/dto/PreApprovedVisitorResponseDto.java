@@ -9,7 +9,8 @@ public class PreApprovedVisitorResponseDto {
 
     private Long visitorId;
 
-    private String otp;
+    // Base64 encoded QR image
+    private String qrImage;
 
     private String message;
 }

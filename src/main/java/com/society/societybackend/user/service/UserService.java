@@ -1,10 +1,7 @@
 package com.society.societybackend.user.service;
 
 import com.society.societybackend.auth.service.JwtService;
-import com.society.societybackend.user.dto.LoginRequest;
-import com.society.societybackend.user.dto.LoginResponse;
-import com.society.societybackend.user.dto.RegisterRequest;
-import com.society.societybackend.user.dto.UserResponse;
+import com.society.societybackend.user.dto.*;
 import com.society.societybackend.user.entity.User;
 import com.society.societybackend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -40,7 +37,7 @@ public class UserService {
     public LoginResponse login(LoginRequest request) {
 
         User user = userRepository
-                .findByPhone(request.getPhone())
+                .findByPhoneAndActiveTrue(request.getPhone())
                 .orElseThrow(() ->
                         new ResponseStatusException(
                                 HttpStatus.UNAUTHORIZED,
@@ -83,5 +80,20 @@ public class UserService {
                         .role(user.getRole())
                         .build())
                 .toList();
+    }
+
+    public UserProfileResponse getMyProfile(String phone) {
+
+        User user = userRepository.findByPhoneAndActiveTrue(phone)
+                .orElseThrow(() ->
+                        new RuntimeException("User not found"));
+
+        return new UserProfileResponse(
+                user.getId(),
+                user.getName(),
+                user.getPhone(),
+                user.getFlatNo(),
+                user.getRole().name()
+        );
     }
 }

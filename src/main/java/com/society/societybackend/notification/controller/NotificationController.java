@@ -3,6 +3,7 @@ package com.society.societybackend.notification.controller;
 import com.society.societybackend.notification.dto.NotificationResponseDto;
 import com.society.societybackend.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -16,11 +17,17 @@ public class NotificationController {
             notificationService;
 
     @GetMapping
-    public List<NotificationResponseDto>
-    getMyNotifications() {
+    public Page<NotificationResponseDto> getNotifications(
+
+            @RequestParam(defaultValue = "0")
+            int page,
+
+            @RequestParam(defaultValue = "20")
+            int size) {
 
         return notificationService
-                .getMyNotifications();
+                .getMyNotifications(page, size);
+
     }
 
     @PutMapping("/{id}/read")
@@ -29,5 +36,21 @@ public class NotificationController {
 
         return notificationService
                 .markAsRead(id);
+    }
+
+    @GetMapping("/unread-count")
+    public long getUnreadCount() {
+
+        return notificationService
+                .getUnreadCount();
+
+    }
+
+    @PutMapping("/read-all")
+    public String markAllAsRead() {
+
+        return notificationService
+                .markAllAsRead();
+
     }
 }

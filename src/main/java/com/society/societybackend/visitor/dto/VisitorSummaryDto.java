@@ -4,6 +4,8 @@ import com.society.societybackend.visitor.entity.VisitorStatus;
 import lombok.Builder;
 import lombok.Data;
 
+import java.time.LocalDateTime;
+
 @Data
 @Builder
 public class VisitorSummaryDto {
@@ -12,4 +14,6 @@ public class VisitorSummaryDto {
     private String visitorName;
     private String vehicleNumber;
     private VisitorStatus status;
+
+    private LocalDateTime createdAt;
 }

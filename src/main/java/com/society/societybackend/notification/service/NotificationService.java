@@ -2,8 +2,13 @@ package com.society.societybackend.notification.service;
 
 import com.society.societybackend.notification.dto.NotificationResponseDto;
 import com.society.societybackend.notification.entity.Notification;
+import com.society.societybackend.notification.entity.NotificationType;
 import com.society.societybackend.notification.repository.NotificationRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,46 +27,56 @@ public class NotificationService {
 
     public void createNotification(
             String phone,
-            String message) {
+            String title,
+            String message,
+            NotificationType type) {
 
         Notification notification =
                 Notification.builder()
                         .phone(phone)
+                        .title(title)
                         .message(message)
+                        .type(type)
                         .isRead(false)
-                        .createdAt(
-                                LocalDateTime.now())
+                        .createdAt(LocalDateTime.now())
                         .build();
 
-        notificationRepository
-                .save(notification);
+        notificationRepository.save(notification);
     }
 
-    public List<NotificationResponseDto>
-    getMyNotifications() {
+    public Page<NotificationResponseDto> getMyNotifications(
+            int page,
+            int size) {
 
         Authentication authentication =
                 SecurityContextHolder
                         .getContext()
                         .getAuthentication();
 
-        String phone =
-                authentication.getName();
+        String phone = authentication.getName();
+
+        Pageable pageable =
+                PageRequest.of(
+                        page,
+                        size,
+                        Sort.by(Sort.Direction.DESC, "createdAt")
+                );
 
         return notificationRepository
                 .findByPhoneOrderByCreatedAtDesc(
-                        phone)
-                .stream()
+                        phone,
+                        pageable
+                )
                 .map(notification ->
                         NotificationResponseDto
                                 .builder()
                                 .id(notification.getId())
-                                .message(
-                                        notification.getMessage())
-                                .isRead(
-                                        notification.getIsRead())
-                                .build())
-                .toList();
+                                .title(notification.getTitle())
+                                .message(notification.getMessage())
+                                .type(notification.getType())
+                                .isRead(notification.getIsRead())
+                                .createdAt(notification.getCreatedAt())
+                                .build());
     }
 
     public String markAsRead(Long id) {
@@ -95,5 +110,43 @@ public class NotificationService {
         notificationRepository.save(notification);
 
         return "Notification marked as read";
+    }
+
+    public long getUnreadCount() {
+
+        Authentication authentication =
+                SecurityContextHolder
+                        .getContext()
+                        .getAuthentication();
+
+        String phone =
+                authentication.getName();
+
+        return notificationRepository
+                .countByPhoneAndIsReadFalse(phone);
+
+    }
+
+    public String markAllAsRead() {
+
+        Authentication authentication =
+                SecurityContextHolder
+                        .getContext()
+                        .getAuthentication();
+
+        String phone =
+                authentication.getName();
+
+        List<Notification> notifications =
+                notificationRepository
+                        .findByPhoneAndIsReadFalse(phone);
+
+        notifications.forEach(notification ->
+                notification.setIsRead(true));
+
+        notificationRepository.saveAll(notifications);
+
+        return "All notifications marked as read";
+
     }
 }

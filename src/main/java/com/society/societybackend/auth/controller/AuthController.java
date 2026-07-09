@@ -15,14 +15,14 @@ public class AuthController {
 
     private final UserService userService;
 
-    @PostMapping("/register")
+    /*@PostMapping("/register")
     public ResponseEntity<String> register(
             @RequestBody RegisterRequest request) {
 
         userService.register(request);
 
         return ResponseEntity.ok("User Registered");
-    }
+    }*/
 
     @PostMapping("/login")
     public LoginResponse login(

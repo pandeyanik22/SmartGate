@@ -1,11 +1,14 @@
 package com.society.societybackend.visitor.controller;
 
 import com.society.societybackend.visitor.dto.*;
+import com.society.societybackend.visitor.entity.VisitorStatus;
 import com.society.societybackend.visitor.service.VisitorService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -15,15 +18,17 @@ public class VisitorController {
 
     private final VisitorService visitorService;
 
-    @PreAuthorize("hasRole('GUARD')")
     @PostMapping("/request")
-    public Long createRequest(
+    @PreAuthorize("hasRole('GUARD')")
+    public VisitorCreatedResponseDto createRequest(
             @RequestBody VisitorRequestDto request) {
 
-        System.out.println("Visitor API Hit");
+        Long id = visitorService.createVisitorRequest(request);
 
-        return visitorService
-                .createVisitorRequest(request);
+        return new VisitorCreatedResponseDto(
+                id,
+                "PENDING"
+        );
     }
     @PreAuthorize("hasRole('RESIDENT')")
     @PostMapping("/{id}/approve")
@@ -56,9 +61,35 @@ public class VisitorController {
 
     @GetMapping("/guard/today-visitors")
     @PreAuthorize("hasRole('GUARD')")
-    public List<VisitorDashboardDto> todayVisitors() {
+    public Page<VisitorDashboardDto> todayVisitors(
 
-        return visitorService.getTodayVisitors();
+            @RequestParam(defaultValue = "0")
+            int page,
+
+            @RequestParam(defaultValue = "10")
+            int size,
+
+            @RequestParam(required = false)
+            String flatNo,
+
+            @RequestParam(required = false)
+            String visitorName,
+
+            @RequestParam(required = false)
+            VisitorStatus status,
+
+            @RequestParam(required = false)
+            LocalDate date
+    ) {
+
+        return visitorService.getTodayVisitors(
+                page,
+                size,
+                flatNo,
+                visitorName,
+                status,
+                date
+        );
     }
 
     @GetMapping("/guard/dashboard")
@@ -79,14 +110,21 @@ public class VisitorController {
                 .createPreApprovedVisitor(dto);
     }
 
-    @PostMapping("/guard/verify-otp")
-    @PreAuthorize("hasRole('GUARD')")
-    public String verifyOtp(
-            @RequestBody
-            VerifyOtpRequestDto dto) {
 
-        return visitorService
-                .verifyOtp(dto);
+
+    @GetMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('GUARD','RESIDENT')")
+    public String getVisitorStatus(@PathVariable Long id) {
+        return visitorService.getVisitorStatus(id);
+    }
+
+    @PostMapping("/guard/verify-qr")
+    @PreAuthorize("hasRole('GUARD')")
+    public VerifyQrResponseDto verifyQr(
+            @RequestBody VerifyQrRequestDto dto) {
+
+        return visitorService.verifyQr(dto);
+
     }
 
 }

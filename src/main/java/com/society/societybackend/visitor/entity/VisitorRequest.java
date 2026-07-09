@@ -1,6 +1,5 @@
 package com.society.societybackend.visitor.entity;
 
-import com.society.societybackend.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -34,8 +33,19 @@ public class VisitorRequest {
 
     private LocalDateTime respondedAt;
 
-    private String otp;
-
+    @Enumerated(EnumType.STRING)
     private VisitorType visitorType;
+
+    @Column(unique = true, length = 10)
+    private String qrToken;
+
+    @Builder.Default
+    private Boolean entered = false;
+
+    private LocalDateTime enteredAt;
+
+    @Column(nullable = true, length = 200)
+    private String purpose;
+
 
 }
