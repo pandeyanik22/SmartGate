@@ -1,6 +1,5 @@
 package com.society.societybackend.visitor.service;
 
-import com.society.societybackend.auth.service.JwtService;
 import com.society.societybackend.notification.entity.NotificationType;
 import com.society.societybackend.notification.service.NotificationService;
 import com.society.societybackend.user.entity.Role;
@@ -41,7 +40,6 @@ public class VisitorService {
     private final UserRepository userRepository;
     private final NotificationService notificationService;
     private final QrCodeService qrCodeService;
-    private final JwtService jwtService;
     private final QrTokenService qrTokenService;
 
     public Long createVisitorRequest(
@@ -485,16 +483,6 @@ public class VisitorService {
     public VerifyQrResponseDto verifyQr(
             VerifyQrRequestDto dto) {
 
-        String token = dto.getQrToken();
-
-        // Validate JWT
-        if (!jwtService.isValid(token)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Invalid QR Code");
-        }
-
-
         String qrToken =
                 dto.getQrToken();
 
@@ -505,13 +493,6 @@ public class VisitorService {
                                 new ResponseStatusException(
                                         HttpStatus.NOT_FOUND,
                                         "Invalid QR Code"));
-
-        // Ensure QR matches the latest generated QR
-        if (!token.equals(visitor.getQrToken())) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "QR Code does not match");
-        }
 
         // Visitor must be approved
         if (visitor.getStatus() != VisitorStatus.APPROVED) {
