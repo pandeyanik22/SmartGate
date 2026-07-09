@@ -47,5 +47,7 @@ public class VisitorRequest {
     @Column(nullable = true, length = 200)
     private String purpose;
 
+    @Version
+    private Long version;
 
 }
