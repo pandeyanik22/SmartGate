@@ -2,6 +2,7 @@ package com.society.societybackend.admin.controller;
 
 import com.society.societybackend.admin.dto.*;
 import com.society.societybackend.admin.service.AdminService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,7 +18,7 @@ public class AdminController {
 
     @PostMapping("/residents")
     public String createResident(
-            @RequestBody
+            @Valid @RequestBody
             CreateResidentRequestDto dto) {
 
         return adminService.createResident(dto);
@@ -26,7 +27,7 @@ public class AdminController {
 
     @PostMapping("/guards")
     public String createGuard(
-            @RequestBody
+            @Valid @RequestBody
             CreateGuardRequestDto dto) {
 
         return adminService.createGuard(dto);
@@ -62,7 +63,7 @@ public class AdminController {
     @PutMapping("/users/{id}")
     public String updateUser(
             @PathVariable Long id,
-            @RequestBody UpdateUserRequestDto dto) {
+            @Valid @RequestBody UpdateUserRequestDto dto) {
 
         return adminService.updateUser(id, dto);
 

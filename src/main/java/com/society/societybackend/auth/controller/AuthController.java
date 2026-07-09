@@ -4,6 +4,7 @@ import com.society.societybackend.user.dto.LoginRequest;
 import com.society.societybackend.user.dto.LoginResponse;
 import com.society.societybackend.user.dto.RegisterRequest;
 import com.society.societybackend.user.service.UserService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,7 +29,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public LoginResponse login(
-            @RequestBody LoginRequest request) {
+            @Valid @RequestBody LoginRequest request) {
 
         return userService.login(request);
     }

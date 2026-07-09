@@ -3,6 +3,7 @@ package com.society.societybackend.visitor.controller;
 import com.society.societybackend.visitor.dto.*;
 import com.society.societybackend.visitor.entity.VisitorStatus;
 import com.society.societybackend.visitor.service.VisitorService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,7 +22,7 @@ public class VisitorController {
     @PostMapping("/request")
     @PreAuthorize("hasRole('GUARD')")
     public VisitorCreatedResponseDto createRequest(
-            @RequestBody VisitorRequestDto request) {
+            @Valid @RequestBody VisitorRequestDto request) {
 
         Long id = visitorService.createVisitorRequest(request);
 
@@ -103,7 +104,7 @@ public class VisitorController {
     @PreAuthorize("hasRole('RESIDENT')")
     public PreApprovedVisitorResponseDto
     createPreApprovedVisitor(
-            @RequestBody
+            @Valid @RequestBody
             PreApprovedVisitorRequestDto dto) {
 
         return visitorService
@@ -121,7 +122,7 @@ public class VisitorController {
     @PostMapping("/guard/verify-qr")
     @PreAuthorize("hasRole('GUARD')")
     public VerifyQrResponseDto verifyQr(
-            @RequestBody VerifyQrRequestDto dto) {
+            @Valid @RequestBody VerifyQrRequestDto dto) {
 
         return visitorService.verifyQr(dto);
 
