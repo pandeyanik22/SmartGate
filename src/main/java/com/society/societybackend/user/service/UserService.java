@@ -1,5 +1,7 @@
 package com.society.societybackend.user.service;
 
+import com.society.societybackend.auth.entity.BlacklistedToken;
+import com.society.societybackend.auth.repository.TokenBlacklistRepository;
 import com.society.societybackend.auth.service.JwtService;
 import com.society.societybackend.user.dto.*;
 import com.society.societybackend.user.entity.Role;
@@ -14,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -23,6 +27,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final TokenBlacklistRepository tokenBlacklistRepository;
     public void register(RegisterRequest request) {
 
         User user = User.builder()
@@ -63,6 +68,24 @@ public class UserService {
                 token,
                 user.getRole().name()
         );
+    }
+
+    public void logout(String token) {
+
+        if (tokenBlacklistRepository.existsByToken(token)) {
+            return;
+        }
+
+        LocalDateTime expiresAt =
+                LocalDateTime.ofInstant(
+                        jwtService.extractExpiration(token).toInstant(),
+                        ZoneId.systemDefault());
+
+        tokenBlacklistRepository.save(
+                BlacklistedToken.builder()
+                        .token(token)
+                        .expiresAt(expiresAt)
+                        .build());
     }
 
     public List<UserResponse> getByFlatNo(String flatNo) {

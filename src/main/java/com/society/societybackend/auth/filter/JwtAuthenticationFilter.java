@@ -1,5 +1,6 @@
 package com.society.societybackend.auth.filter;
 
+import com.society.societybackend.auth.repository.TokenBlacklistRepository;
 import com.society.societybackend.auth.service.CustomUserDetailsService;
 import com.society.societybackend.auth.service.JwtService;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -11,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -23,6 +25,7 @@ public class JwtAuthenticationFilter
 
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
+    private final TokenBlacklistRepository tokenBlacklistRepository;
 
     @Override
     protected void doFilterInternal(
@@ -30,7 +33,7 @@ public class JwtAuthenticationFilter
             HttpServletResponse response,
             FilterChain filterChain)
             throws ServletException, IOException {
-        if (request.getRequestURI().startsWith("/api/auth")) {
+        if (request.getRequestURI().equals("/api/auth/login")) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -46,6 +49,12 @@ public class JwtAuthenticationFilter
 
         String token =
                 authHeader.substring(7);
+
+        if (tokenBlacklistRepository.existsByToken(token)) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
+        }
+
         String phone;
         try {
             phone = jwtService.extractPhone(token);
@@ -59,9 +68,17 @@ public class JwtAuthenticationFilter
                 .getContext()
                 .getAuthentication() == null) {
 
-            UserDetails userDetails =
-                    userDetailsService
-                            .loadUserByUsername(phone);
+            UserDetails userDetails;
+            try {
+                userDetails =
+                        userDetailsService
+                                .loadUserByUsername(phone);
+            }
+            catch (UsernameNotFoundException e) {
+                response.setStatus(
+                        HttpServletResponse.SC_UNAUTHORIZED);
+                return;
+            }
 
             if (!jwtService.isValid(token)) {
                 response.setStatus(

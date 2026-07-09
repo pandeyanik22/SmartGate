@@ -21,7 +21,7 @@ public class CustomUserDetailsService
             throws UsernameNotFoundException {
 
         User user = userRepository
-                .findByPhone(phone)
+                .findByPhoneAndActiveTrue(phone)
                 .orElseThrow(() ->
                         new UsernameNotFoundException(
                                 "User not found"));
